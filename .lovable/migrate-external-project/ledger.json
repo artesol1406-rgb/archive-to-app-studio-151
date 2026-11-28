@@ -1,0 +1,8 @@
+[
+ {"capability":"code","source":"Vite+React SPA (App.tsx, 6 components, engine)","outcome":"migrate","status":"done","next_action":"none"},
+ {"capability":"public endpoints","source":"Express /api/extract-pdf, analyze-chunk, socratic-chat, four-projection","outcome":"migrate to server route /api/$","status":"done","next_action":"none"},
+ {"capability":"AI provider","source":"Gemini via AI Studio-injected GEMINI_API_KEY","outcome":"Lovable AI Gateway, Gemini models","status":"done","next_action":"none"},
+ {"capability":"schema/records/auth/storage/schedules/payments/email","source":"none detected","outcome":"n/a","status":"verified","next_action":"none"},
+ {"capability":"secrets","source":"GEMINI_API_KEY, APP_URL (AI Studio platform metadata)","outcome":"replaced","status":"done","next_action":"none"},
+ {"capability":"reference docs","source":"public/assets/aistudio (unused by code)","outcome":"kept in docs/reference","status":"done","next_action":"none"}
+]

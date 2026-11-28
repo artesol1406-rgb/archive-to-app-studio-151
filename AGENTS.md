@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Analyzer
+- AI endpoints live in `src/lib/analyzer.server.ts` and are served by the `/api/$` server route; the client keeps `fetch('/api/...')` calls so the ported UI stays unchanged.
+- Model calls go through the Lovable AI Gateway with a primary + fallback Gemini model list (`MODELS`), mirroring the original app's fallback behavior.
