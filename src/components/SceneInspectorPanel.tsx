@@ -143,6 +143,36 @@ export const SceneInspectorPanel: React.FC<SceneInspectorPanelProps> = ({
           </p>
         </div>
 
+        {activeScene.rhythm && (
+          <div className="space-y-1 text-xs text-foreground">
+            <strong>Ritmo · {activeScene.rhythm.phase === 'expansion' ? 'φe — Expansión' : activeScene.rhythm.phase === 'contraccion' ? 'φc — Contracción' : 'Ξ — Pausa'}</strong>
+            <p className="text-muted-foreground">{activeScene.rhythm.explanation}</p>
+          </div>
+        )}
+
+        {(activeScene.dipoles?.length ?? 0) > 0 && (
+          <div className="space-y-2 text-xs text-foreground">
+            <h4 className="font-semibold">Dipolos y anidamiento</h4>
+            {activeScene.dipoles?.map((dipole, index) => (
+              <div key={index} className="space-y-1 border-l border-border pl-3 break-words">
+                <p>{dipole.emitter} → {dipole.receiver} · Profundidad {dipole.depth}</p>
+                <p className="font-mono">{dipole.mode === 'contencion' ? `${dipole.receiver} ⊃ ${dipole.emitter}` : `${dipole.emitter} ↔ ${dipole.receiver}`}</p>
+                <p className="text-muted-foreground">{dipole.explanation}</p>
+                <blockquote className="italic text-muted-foreground">«{dipole.evidence}»</blockquote>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeScene.planeResolutions?.filter((link) => !link.anchorName || link.anchorName.toLocaleLowerCase('es') === anchorName?.toLocaleLowerCase('es')).map((link, index) => (
+          <div key={index} className="space-y-1 text-xs text-foreground border-l border-border pl-3 break-words">
+            <h4 className="font-semibold">Hipótesis de {link.kind} entre planos</h4>
+            <p>E{link.fromSceneIndex + 1} · {PLANES[link.sourcePlane]?.short} → E{activeScene.index + 1} · {plane.short}</p>
+            <p className="text-muted-foreground">{link.explanation}</p>
+            <blockquote className="italic text-muted-foreground">«{link.evidence}»</blockquote>
+          </div>
+        ))}
+
         {/* Cita textual */}
         {activeScene.excerpt && (
           <div className="p-3 rounded-lg bg-[#0d111a] border border-[#1a2030]">
@@ -198,13 +228,14 @@ export const SceneInspectorPanel: React.FC<SceneInspectorPanelProps> = ({
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400">{ic.roleNote}</div>
+                    {ic.quadripolarState && <div className="text-[11px] text-muted-foreground">{QUADRIPOLAR_META[ic.quadripolarState].axesLabel}</div>}
                   </div>
                   <span
                     className={`font-mono tabular-nums text-[11px] shrink-0 font-semibold ${
-                      ic.polarityToAnchor > 0 ? 'text-emerald-400' : 'text-rose-400'
+                      ic.polarityToAnchor > 0 ? 'text-emerald-400' : ic.polarityToAnchor < 0 ? 'text-rose-400' : 'text-muted-foreground'
                     }`}
                   >
-                    {ic.polarityToAnchor > 0 ? '+1 Soporte' : '-1 Confrontación'}
+                    {ic.polarityToAnchor > 0 ? '+1 Soporte' : ic.polarityToAnchor < 0 ? '-1 Confrontación' : 'Sin determinar'}
                   </span>
                 </div>
               ))}

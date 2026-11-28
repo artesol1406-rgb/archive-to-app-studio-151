@@ -33,7 +33,7 @@ export const QuadripolarMatrix: React.FC<QuadripolarMatrixProps> = ({
             Matriz Cuadripolar del Ancla{anchorName ? ` · ${anchorName}` : ''}
           </h3>
           <p className="text-xs text-slate-400">
-            Carga Energética (Activa / Receptiva) × Dinámica del Campo (Estática Mente / Dinámica Cuerpo)
+            Activa / Receptiva × Estática / Dinámica · Referencia: {anchorName || 'Marco narrador'}
           </p>
         </div>
         <span className="text-xs text-slate-400 font-mono tabular-nums">

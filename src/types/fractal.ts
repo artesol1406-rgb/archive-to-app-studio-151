@@ -29,6 +29,33 @@ export interface CharacterPerspective {
   density: number; // 0..1
   archetypeId: number; // 0..21
   justification: string;
+  observations?: AnchorObservation[];
+}
+
+export interface AnchorObservation {
+  anchorName: string;
+  energeticCharge: EnergeticCharge;
+  fieldDynamics: FieldDynamics;
+  polarityToAnchor: 1 | -1;
+  justification: string;
+}
+
+export interface NarrativeDipole {
+  emitter: string;
+  receiver: string;
+  mode: 'contencion' | 'circulacion';
+  depth: number;
+  evidence: string;
+  explanation: string;
+}
+
+export interface PlaneResolution {
+  fromSceneIndex: number;
+  sourcePlane: number;
+  anchorName: string;
+  kind: 'resolucion' | 'reinterpretacion';
+  evidence: string;
+  explanation: string;
 }
 
 export interface RawSceneNode {
@@ -55,6 +82,9 @@ export interface RawSceneNode {
   isClimaxCandidate?: boolean;
   // Perspectivas por personaje para proyección relativista P_ancla
   characterStates: CharacterPerspective[];
+  dipoles?: NarrativeDipole[];
+  planeResolutions?: PlaneResolution[];
+  rhythm?: { phase: 'expansion' | 'contraccion' | 'pausa'; explanation: string };
 }
 
 export interface ProjectedSceneNode extends RawSceneNode {
@@ -76,9 +106,10 @@ export interface ProjectedSceneNode extends RawSceneNode {
   iTwist: number; // |qNarrator - qReader|
   interactingCharacters: {
     name: string;
-    polarityToAnchor: 1 | -1;
+    polarityToAnchor: 1 | -1 | 0; // 0 = no documented support/confrontation
     archetypeId: number;
     roleNote: string;
+    quadripolarState?: QuadripolarStateId;
   }[];
 }
 

@@ -32,3 +32,6 @@ use the editor.
 ## Analyzer
 - AI endpoints live in `src/lib/analyzer.server.ts` and are served by the `/api/$` server route; the client keeps `fetch('/api/...')` calls so the ported UI stays unchanged.
 - Model calls go through the Lovable AI Gateway with a primary + fallback Gemini model list (`MODELS`), mirroring the original app's fallback behavior.
+- Count and partition manuscripts deterministically in the shared chunking module; preserve text exactly so AI inference cannot lose residual content.
+- Keep operational reference extracts in the shared manual context and original sources in docs/reference; all narrative AI prompts use that context for consistent interpretation.
+- Store pairwise anchor observations, dipoles, rhythm and indexed textual plane resolutions in raw scenes; reproject without mutating the raw analysis, and treat cross-plane findings as narrative hypotheses rather than computed Hilbert-space proofs.

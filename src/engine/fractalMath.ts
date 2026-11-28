@@ -16,6 +16,7 @@ import {
   RetrocausalityLink,
   TwistDiagnosis,
 } from '../types/fractal';
+import { hasPlaneResolution, observeCharacter } from './manualRelations';
 
 export const STATIONS = [
   { id: 0, name: 'Mundo Ordinario', short: 'Origen', angle: 0 },
@@ -80,15 +81,15 @@ export const QUADRIPOLAR_META: Record<
 > = {
   atractor_dominante: {
     title: 'Atractor Dominante',
-    axesLabel: 'Activa (+) · Estática (Mente)',
-    shortDesc: 'Ejerce una voluntad inamovible; no se desplaza, pero obliga a la trama a orbitar a su alrededor.',
+    axesLabel: 'A/S · Activa (+) · Estática',
+    shortDesc: 'Emite sin cambiar respecto al centro de observación.',
     color: '#F59E0B',
     bgClass: 'bg-amber-500/10 text-amber-300',
     borderClass: 'border-amber-500/30',
   },
   agente_en_accion: {
     title: 'Agente en Acción',
-    axesLabel: 'Activa (+) · Dinámica (Cuerpo)',
+    axesLabel: 'A/D · Activa (+) · Dinámica',
     shortDesc: 'Se lanza a la acción en primera persona: ejecuta, confronta, rompe reglas o se desplaza.',
     color: '#10B981',
     bgClass: 'bg-emerald-500/10 text-emerald-300',
@@ -96,7 +97,7 @@ export const QUADRIPOLAR_META: Record<
   },
   pozo_silencioso: {
     title: 'Pozo / Voto Silencioso',
-    axesLabel: 'Receptiva (-) · Estática (Mente)',
+    axesLabel: 'R/S · Receptiva (-) · Estática',
     shortDesc: 'Permanece inmutable como testigo o refugio; absorbe el impacto sin quebrarse ni moverse.',
     color: '#6366F1',
     bgClass: 'bg-indigo-500/10 text-indigo-300',
@@ -104,7 +105,7 @@ export const QUADRIPOLAR_META: Record<
   },
   transformado_impactado: {
     title: 'Transformado o Impactado',
-    axesLabel: 'Receptiva (-) · Dinámica (Cuerpo)',
+    axesLabel: 'R/D · Receptiva (-) · Dinámica',
     shortDesc: 'Recibe el golpe de la trama y es arrastrado o transformado por fuerzas fuera de su control.',
     color: '#F43F5E',
     bgClass: 'bg-rose-500/10 text-rose-300',
@@ -277,22 +278,23 @@ export function projectScenesForAnchor(
           )
         : undefined;
     const matchedAnchorState = exactMatch || partialMatch;
+    const anchorObservation = matchedAnchorState
+      ? observeCharacter(sc, matchedAnchorState, matchedAnchorState.characterName)
+      : null;
 
     const anchorPresent = Boolean(matchedAnchorState);
     const projectedCharge: EnergeticCharge = matchedAnchorState
-      ? matchedAnchorState.energeticCharge
+      ? anchorObservation?.energeticCharge ?? matchedAnchorState.energeticCharge
       : sc.p > 0
       ? 'activa'
       : 'receptiva';
     const projectedDynamics: FieldDynamics = matchedAnchorState
-      ? matchedAnchorState.fieldDynamics
+      ? anchorObservation?.fieldDynamics ?? matchedAnchorState.fieldDynamics
       : inertiaClass === 'Estático'
       ? 'estatica'
       : 'dinamica';
 
-    const projectedPolarity: 1 | -1 = matchedAnchorState
-      ? matchedAnchorState.localPolarity
-      : projectedCharge === 'activa'
+    const projectedPolarity: 1 | -1 = projectedCharge === 'activa'
       ? 1
       : -1;
 
@@ -319,19 +321,18 @@ export function projectScenesForAnchor(
               matchedAnchorState.characterName.trim().toLowerCase())
       )
       .map((c) => {
-        let polarityToAnchor: 1 | -1 =
-          c.relativePolarityToAnchor ?? (c.localPolarity === projectedPolarity ? 1 : -1);
-        if (matchedAnchorState) {
-          const anchorRel = matchedAnchorState.relativePolarityToAnchor ?? 1;
-          const charRel = c.relativePolarityToAnchor ?? (c.localPolarity === projectedPolarity ? 1 : -1);
-          polarityToAnchor = anchorRel * charRel >= 0 ? 1 : -1;
-        }
+        const view = observeCharacter(sc, c, matchedAnchorState?.characterName ?? anchorName);
+        const charge = view?.energeticCharge ?? c.energeticCharge;
+        const dynamics = view?.fieldDynamics ?? c.fieldDynamics;
+        const polarityToAnchor: 1 | -1 | 0 = view?.polarityToAnchor ??
+          (anchorName ? 0 : c.relativePolarityToAnchor ?? 0);
         return {
           name: c.characterName,
           polarityToAnchor,
           archetypeId: ((c.archetypeId % 22) + 22) % 22,
+          quadripolarState: getQuadripolarId(charge, dynamics),
           roleNote:
-            c.justification ||
+            view?.justification || c.justification ||
             `${c.energeticCharge === 'activa' ? 'Activa' : 'Receptiva'} · ${
               c.fieldDynamics === 'estatica' ? 'Estática' : 'Dinámica'
             }`,
@@ -353,7 +354,7 @@ export function projectScenesForAnchor(
       quadripolarState: qId,
       quadripolarLabel: qMeta.title,
       quadripolarJustification:
-        matchedAnchorState?.justification ||
+        anchorObservation?.justification || matchedAnchorState?.justification ||
         `En el marco actual, la escena opera en régimen ${qMeta.axesLabel.toLowerCase()} (Δ=${deltaInertia.toFixed(2)}).`,
       q,
       tau,
@@ -404,6 +405,21 @@ export function computeCausalDiagnostics(
     };
   }
 
+  // Indexed, text-supported cross-plane links; temporal reinterpretation is a narrative hypothesis.
+  nodes.forEach((target, targetIndex) => {
+    target.planeResolutions?.forEach((link) => {
+      const sourceIndex = nodes.findIndex((source) => source.index === link.fromSceneIndex);
+      const source = nodes[sourceIndex];
+      if (!source || !hasPlaneResolution(source, target, anchorName)) return;
+      retrocausalities.push({
+        fromFutureIndex: targetIndex, toPastIndex: sourceIndex,
+        futureTitle: target.title, pastTitle: source.title,
+        magnitude: clamp(Math.abs(target.q - source.q) / 2 + Math.abs(target.tension - source.tension) / 2),
+        explanation: `[Hipótesis narrativa: ${link.kind}] ${PLANES[source.c]?.short} → ${PLANES[target.c]?.short}: ${link.explanation} Evidencia: «${link.evidence}».`,
+      });
+    });
+  });
+
   // 1. Foreshadowing F_{i -> j} y Retrocausalidad R_{j -> i}
   for (let i = 0; i < K; i++) {
     for (let j = i + 2; j < K; j++) {
@@ -424,7 +440,7 @@ export function computeCausalDiagnostics(
         });
 
         // Retrocausalidad: s_j > s_i + 1 y signos polares opuestos
-        if (nj.s > ni.s + 1 && Math.sign(nj.q) !== Math.sign(ni.q)) {
+        if (!hasPlaneResolution(ni, nj, anchorName) && nj.s > ni.s + 1 && Math.sign(nj.q) !== Math.sign(ni.q)) {
           const mag = Math.abs(nj.q - ni.q) * (nj.tension / 2);
           retrocausalities.push({
             fromFutureIndex: j,
@@ -472,7 +488,7 @@ export function computeCausalDiagnostics(
     // Contar conexiones previas en el subgrafo G_{t < k} (mismo plano o mismo arcano o personaje coincidente)
     let inDegree = 0;
     for (let prev = 0; prev < k; prev++) {
-      if (nodes[prev].a === nk.a || nodes[prev].c === nk.c) {
+      if (hasPlaneResolution(nodes[prev], nk, anchorName) || nodes[prev].a === nk.a || nodes[prev].c === nk.c) {
         inDegree += 1;
       }
     }
@@ -501,7 +517,7 @@ export function computeCausalDiagnostics(
 
     // Cancelación destructiva arbitraria (falso cierre / Deus ex Nihil negativo)
     const prevNode = nodes[k - 1];
-    if (prevNode.tension >= 0.75 && prevNode.tension - nk.tension >= 0.45) {
+    if (!nodes.some((source) => hasPlaneResolution(source, nk, anchorName)) && prevNode.tension >= 0.75 && prevNode.tension - nk.tension >= 0.45) {
       const omega = oppositionIndex(prevNode, nk);
       if (omega < 0.35) {
         twists.push({
@@ -522,7 +538,7 @@ export function computeCausalDiagnostics(
     const curr = nodes[i];
 
     // Salto de estación >= 4 sin puente
-    if (curr.s - prev.s >= 4) {
+    if (curr.s - prev.s >= 4 && !nodes.some((source) => hasPlaneResolution(source, curr, anchorName))) {
       plotHoles.push({
         id: `jump-${i}`,
         type: 'Salto Causal Sin Transición',
@@ -555,7 +571,7 @@ export function computeCausalDiagnostics(
   nodes.forEach((n, idx) => {
     if (n.s <= 4 && n.tension >= 0.7) {
       const hasPartner = nodes.some(
-        (m, mIdx) => mIdx > idx && (m.a === n.a || m.c === n.c) && m.projectedPolarity !== n.projectedPolarity
+        (m, mIdx) => mIdx > idx && (hasPlaneResolution(n, m, anchorName) || ((m.a === n.a || m.c === n.c) && m.projectedPolarity !== n.projectedPolarity))
       );
       if (!hasPartner) {
         plotHoles.push({

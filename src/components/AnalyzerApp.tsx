@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { splitIntoProportionalChunks } from '../engine/chunking';
 import {
   buildCharacterCensus,
   computeCausalDiagnostics,
@@ -35,26 +36,6 @@ import {
 
 type AppStage = 'lobby' | 'anchor_select' | 'mandala';
 type InspectorTab = 'scenes' | 'phenomena' | 'chat';
-
-function splitIntoChunks(text: string, maxChars = 14000): string[] {
-  const clean = text.trim();
-  if (clean.length <= maxChars) return [clean];
-
-  const paragraphs = clean.split(/\n\s*\n/);
-  const chunks: string[] = [];
-  let current = '';
-
-  for (const para of paragraphs) {
-    if ((current + '\n\n' + para).length > maxChars && current.trim().length > 0) {
-      chunks.push(current.trim());
-      current = para;
-    } else {
-      current = current ? `${current}\n\n${para}` : para;
-    }
-  }
-  if (current.trim().length > 0) chunks.push(current.trim());
-  return chunks;
-}
 
 export default function App() {
   // Flujo principal
@@ -184,7 +165,7 @@ export default function App() {
     setChatMessages([]);
     setSelectedSceneIndex(0);
 
-    const chunks = splitIntoChunks(manuscriptText, 14000);
+    const chunks = splitIntoProportionalChunks(manuscriptText);
     setScanProgress({ current: 0, total: chunks.length });
 
     const accumulated: RawSceneNode[] = [];
@@ -199,8 +180,16 @@ export default function App() {
             chunkText: chunks[i],
             chunkIndex: i,
             totalChunks: chunks.length,
+            totalCharacters: manuscriptText.trim().length,
+            chunkCharacters: chunks[i]?.length ?? 0,
             startSceneIndex: accumulated.length,
             knownCharacters: Array.from(knownChars),
+            previousScenes: accumulated.map((scene) => ({
+              index: scene.index, title: scene.title, c: scene.c,
+              summary: scene.summary.slice(0, 240), excerpt: scene.excerpt.slice(0, 240),
+              causes: scene.causes, effects: scene.effects,
+              dipoles: scene.dipoles ?? [], rhythm: scene.rhythm,
+            })),
             tensor,
           }),
         });
@@ -277,6 +266,10 @@ export default function App() {
             polarity: sc.projectedPolarity,
             tension: Number(sc.tension.toFixed(2)),
             anchorPresent: sc.anchorPresent,
+            dipoles: sc.dipoles,
+            rhythm: sc.rhythm,
+            planeResolutions: sc.planeResolutions,
+            interactingCharacters: sc.interactingCharacters,
           })),
           diagnosticsSummary: {
             butterflies: diagnostics.butterflies.length,
@@ -343,6 +336,16 @@ export default function App() {
       md += `### E${sc.index + 1}: ${sc.title}\n`;
       md += `- Coordenadas: s=${sc.s} (${STATIONS[sc.s]?.name}), c=${sc.c} (${PLANES[sc.c]?.short}), a=${sc.a}, q=${sc.q.toFixed(2)}, T=${sc.tension.toFixed(2)}, D=${sc.dimensionD}D\n`;
       md += `- Estado Cuadripolar: ${sc.quadripolarLabel} — ${sc.quadripolarJustification}\n\n`;
+      if (sc.rhythm) md += `- Ritmo: ${sc.rhythm.phase} — ${sc.rhythm.explanation}\n`;
+      sc.interactingCharacters.forEach((character) => {
+        md += `- ${character.name} frente al ancla: ${character.quadripolarState ? QUADRIPOLAR_META[character.quadripolarState].axesLabel : 'Sin proyección documentada'} — ${character.roleNote}\n`;
+      });
+      sc.dipoles?.forEach((dipole) => {
+        md += `- Dipolo (${dipole.mode}, profundidad ${dipole.depth}): ${dipole.emitter} → ${dipole.receiver}; ${dipole.mode === 'contencion' ? `${dipole.receiver} ⊃ ${dipole.emitter}` : `${dipole.emitter} ↔ ${dipole.receiver}`} — ${dipole.explanation} — «${dipole.evidence}»\n`;
+      });
+      sc.planeResolutions?.filter((link) => !link.anchorName || link.anchorName === selectedAnchor).forEach((link) => {
+        md += `- Hipótesis de ${link.kind}: E${link.fromSceneIndex + 1} (${PLANES[link.sourcePlane]?.short}) → E${sc.index + 1} (${PLANES[sc.c]?.short}) — ${link.explanation} — «${link.evidence}»\n`;
+      });
     });
     if (diagnostics.plotHoles.length > 0) {
       md += `## Alertas y Huecos Causales\n`;
